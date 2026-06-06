@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  derper:
+    build:
+      context: .
+      args:
+        TAILSCALE_VERSION: main
+    container_name: tailscale-derper
+    restart: always
+    # 如果是在主机上直接暴露端口使用，取消下面 ports 的注释：
+    ports:
+      - "443:443/tcp"
+      - "80:80/tcp"
+      - "3478:3478/udp"
+    # 如果要使用反向代理（如 Nginx/Caddy/Traefik），可以将 443 映射到非标准端口，如 8443
+    # ports:
+    #   - "8443:443/tcp"
+    #   - "3478:3478/udp"
+    environment:
+      # 替换为你的域名
+      - DERP_HOSTNAME=derp.example.com
+      
+      # 证书模式：letsencrypt (自动申请) 或 manual (手动提供/自签)
+      - DERP_CERTMODE=letsencrypt
+      
+      # derper 监听的网络地址
+      - DERP_ADDR=:443
+      
+      # HTTP 服务监听端口，用于 Let's Encrypt 证书验证。如果反向代理不需要，可设为 -1
+      - DERP_HTTP_PORT=80
+      
+      # STUN 服务端口 (UDP)
+      - DERP_STUN_PORT=3478
+      
+      # 是否开启客户端验证。如果设为 true，需要挂载 tailscaled.sock
+      - DERP_VERIFY_CLIENTS=false
+    volumes:
+      # 用于持久化证书
+      - derp-certs:/var/lib/derper/certs
+      # 如果需要验证客户端（仅允许你自己的 Tailnet 设备使用此 DERP 节点），请挂载下面这个宿主机的套接字：
+      # - /var/run/tailscale/tailscaled.sock:/var/run/tailscale/tailscaled.sock:ro
+
+volumes:
+  derp-certs:
